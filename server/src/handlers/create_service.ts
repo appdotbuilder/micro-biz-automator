@@ -1,16 +1,28 @@
+import { db } from '../db';
+import { servicesTable } from '../db/schema';
 import { type CreateServiceInput, type Service } from '../schema';
 
-export async function createService(input: CreateServiceInput): Promise<Service> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is to create a new service offering for the user's business.
-    // Services define what the business offers (e.g., "Math Tutoring", "Personal Training Session").
-    
-    return Promise.resolve({
-        id: 1, // Placeholder ID
+export const createService = async (input: CreateServiceInput): Promise<Service> => {
+  try {
+    // Insert service record
+    const result = await db.insert(servicesTable)
+      .values({
         user_id: input.user_id,
         name: input.name,
-        default_price: input.default_price,
-        default_duration: input.default_duration,
-        created_at: new Date()
-    });
-}
+        default_price: input.default_price?.toString() || null, // Convert number to string for numeric column
+        default_duration: input.default_duration // Integer column - no conversion needed
+      })
+      .returning()
+      .execute();
+
+    // Convert numeric fields back to numbers before returning
+    const service = result[0];
+    return {
+      ...service,
+      default_price: service.default_price ? parseFloat(service.default_price) : null // Convert string back to number
+    };
+  } catch (error) {
+    console.error('Service creation failed:', error);
+    throw error;
+  }
+};

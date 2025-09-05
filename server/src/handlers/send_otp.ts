@@ -1,19 +1,42 @@
+import { db } from '../db';
+import { otpsTable } from '../db/schema';
 import { type SendOtpInput, type OTP } from '../schema';
+import { eq } from 'drizzle-orm';
 
-export async function sendOtp(input: SendOtpInput): Promise<OTP> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is to generate and send an OTP to the provided phone number.
-    // In production, this would integrate with SMS service (Twilio, AWS SNS, etc.)
-    // For now, return a mock OTP that can be used for testing.
+export const sendOtp = async (input: SendOtpInput): Promise<OTP> => {
+  try {
+    // Generate a random 6-digit OTP code
+    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
     
-    const mockOtpCode = '123456'; // In production, generate random 6-digit code
+    // Set expiration time to 10 minutes from now
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
     
-    return Promise.resolve({
-        id: 1,
+    // Invalidate any existing OTPs for this phone number
+    await db.update(otpsTable)
+      .set({ verified: true }) // Mark as verified to prevent reuse
+      .where(eq(otpsTable.phone_number, input.phone_number))
+      .execute();
+    
+    // Insert new OTP record
+    const result = await db.insert(otpsTable)
+      .values({
         phone_number: input.phone_number,
-        code: mockOtpCode,
-        expires_at: new Date(Date.now() + 10 * 60 * 1000), // 10 minutes from now
-        verified: false,
-        created_at: new Date()
-    });
-}
+        code: otpCode,
+        expires_at: expiresAt,
+        verified: false
+      })
+      .returning()
+      .execute();
+    
+    const otp = result[0];
+    
+    // In production, this would integrate with SMS service (Twilio, AWS SNS, etc.)
+    // For development/testing, we just store it in the database
+    console.log(`OTP for ${input.phone_number}: ${otpCode}`);
+    
+    return otp;
+  } catch (error) {
+    console.error('OTP generation failed:', error);
+    throw error;
+  }
+};

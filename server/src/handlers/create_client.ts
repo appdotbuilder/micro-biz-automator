@@ -1,16 +1,25 @@
+import { db } from '../db';
+import { clientsTable } from '../db/schema';
 import { type CreateClientInput, type Client } from '../schema';
 
-export async function createClient(input: CreateClientInput): Promise<Client> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is to create a new client record for the user's business.
-    // Clients are used when creating sessions and invoices.
-    
-    return Promise.resolve({
-        id: 1, // Placeholder ID
+export const createClient = async (input: CreateClientInput): Promise<Client> => {
+  try {
+    // Insert client record
+    const result = await db.insert(clientsTable)
+      .values({
         user_id: input.user_id,
         name: input.name,
         phone: input.phone,
-        email: input.email,
-        created_at: new Date()
-    });
-}
+        email: input.email
+      })
+      .returning()
+      .execute();
+
+    // Return the created client
+    const client = result[0];
+    return client;
+  } catch (error) {
+    console.error('Client creation failed:', error);
+    throw error;
+  }
+};
